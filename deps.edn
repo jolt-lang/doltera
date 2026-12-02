@@ -5,5 +5,9 @@
 
  :paths ["src"]
  :aliases {:test {:extra-paths ["test"]
-                  :main-opts ["-m" "doltera.test"]}}
- :tasks {test "jolt -M:test"}}
+                  :main-opts ["-m" "doltera.test"]}
+           ;; doltera.lite needs libdoltlite and no server
+           :test-lite {:extra-paths ["test"]
+                       :main-opts ["-m" "doltera.lite-test"]}}
+ :tasks {test "jolt -M:test"
+         test-lite "jolt -M:test-lite"}}

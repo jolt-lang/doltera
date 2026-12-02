@@ -36,6 +36,51 @@ Then:
 (dolt/dolt-log conn)
 ```
 
+## Embedded: DoltLite
+
+`doltera.lite` binds [DoltLite](https://github.com/dolthub/doltlite), the
+SQLite fork with Dolt's storage engine, in process. No server: the database is
+one file, the SQL is SQLite's, and the file carries commits, branches and
+merges.
+
+```sh
+# installs libdoltlite and the doltlite CLI; DOLTLITE_INSTALL_DIR avoids sudo
+DOLTLITE_INSTALL_DIR=$HOME/.local/bin bash -c \
+  "$(curl -fsSL https://github.com/dolthub/doltlite/releases/latest/download/install.sh)"
+```
+
+```clojure
+(require '[doltera.lite :as lite])
+
+(def conn (lite/connect "app.db"))            ; or ":memory:", or "app.db@feature"
+(lite/execute! conn "create table person (id integer primary key, name text)")
+(lite/execute! conn ["insert into person values (?, ?)" 1 "ada"])
+(lite/query conn "select * from person")      ;; => [{:id 1, :name "ada"}]
+
+(lite/dolt-commit conn "add person")          ;; => commit hash
+(lite/dolt-branch conn "feature")
+(lite/dolt-checkout conn "feature")
+(lite/active-branch conn)                     ;; => "feature"
+(lite/dolt-log conn)
+(lite/close conn)
+```
+
+libdoltlite exports the stock `sqlite3_*` API, so it would shadow (or be
+shadowed by) a system libsqlite3 loaded in the same process. `doltera.lite`
+therefore never binds by name: it loads the library with `load-library`, looks
+every function up in that handle, and calls through `pointer-fn`. jolt-lang/db's
+SQLite and DoltLite can be used side by side.
+
+The library is found at `$DOLTLITE_LIB`, then `~/.local/lib`, `/usr/local/lib`,
+`/opt/homebrew/lib`, then the loader's search path. `(lite/available?)` asks
+without throwing.
+
+Rows are maps keyed by lower-cased keyword labels and `execute!` answers the
+rows changed — the shapes jdbc.core gives over SQLite, so code can move between
+them. Also: `fetch`, `fetch-one`, `changes`, `last-insert-rowid`,
+`transaction` (optionally `"IMMEDIATE"`), `dolt-add`, `dolt-merge`, `dolt-tag`,
+`dolt-reset-hard`, `dolt-status`. Tests: `jolt -M:test-lite`.
+
 ## Types
 
 Queries take a string or a sqlvec (`[sql & params]`, `?` placeholders). Every
